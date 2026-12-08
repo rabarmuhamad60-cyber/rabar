@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RABAR — Administrator Console</title>
+  <meta name="description" content="RABAR Storefront Administrator Console — Manage products, categories, inventory, orders, and catalog exports.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#171717">
+
+  <!-- Favicons -->
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="64x64" href="../assets/favicon.png">
+
+  <!-- Google Fonts: Manrope & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700&display=swap">
+
+  <!-- Admin Stylesheet -->
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+  <!-- Optional PIN Lock Overlay -->
+  <div id="pin-lock-overlay" class="pin-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="pin-lock-title">
+    <div class="pin-card">
+      <img src="../assets/logo.svg" alt="RABAR" width="128" height="24" class="pin-card__logo">
+      <h1 id="pin-lock-title" class="pin-card__title">Administrator Access</h1>
+      <p class="pin-card__subtitle">Enter your 4-digit console PIN to unlock.</p>
+      <form id="pin-unlock-form" class="pin-form">
+        <input id="pin-unlock-input" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Enter PIN" class="input" required>
+        <p id="pin-unlock-error" class="form-error" hidden>Incorrect PIN. Please try again.</p>
+        <button type="submit" class="btn btn--primary btn--full">Unlock Console</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="admin-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Left Sidebar -->
+    <aside id="admin-sidebar" class="sidebar" aria-label="Administrator navigation">
+      <div class="sidebar__brand">
+        <a href="../index.html" class="sidebar__logo" title="Return to RABAR Storefront">
+          <img src="../assets/logo-white.svg" alt="RABAR" width="116" height="22">
+        </a>
+        <span class="sidebar__badge">ADMIN</span>
+        <button id="sidebar-close-btn" class="icon-btn sidebar__close" type="button" aria-label="Close navigation">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar__nav">
+        <button class="nav-item is-active" type="button" data-tab="overview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="products">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span>Products</span>
+          <span id="nav-count-products" class="nav-pill">0</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="categories">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>Categories</span>
+          <span id="nav-count-categories" class="nav-pill">0</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="orders">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Orders</span>
+          <span id="nav-count-orders" class="nav-pill">0</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="customers">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Customers &amp; Leads</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings &amp; Export</span>
+        </button>
+      </nav>
+
+      <div class="sidebar__footer">
+        <div id="sync-status-card" class="sync-card">
+          <div class="sync-card__dot"></div>
+          <div>
+            <div class="sync-card__title">Local Sync Active</div>
+            <div class="sync-card__sub" id="sync-status-text">Synced with storefront</div>
+          </div>
+        </div>
+        <a href="../index.html" class="btn btn--outline-light btn--full">
+          <span>View Live Storefront</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrap">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar__left">
+          <button id="sidebar-open-btn" class="icon-btn topbar__menu-btn" type="button" aria-label="Open navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="topbar__title">Overview</h1>
+            <p id="page-subtitle" class="topbar__subtitle">Storefront catalog, inventory, and order operations</p>
+          </div>
+        </div>
+
+        <div class="topbar__actions">
+          <button id="topbar-lock-btn" class="btn btn--ghost" type="button" hidden title="Lock Console">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Lock</span>
+          </button>
+          <button id="topbar-export-js-btn" class="btn btn--secondary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export products.js</span>
+          </button>
+          <button id="topbar-add-product-btn" class="btn btn--primary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add Product</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Views -->
+      <main class="content">
+        <!-- TAB 1: OVERVIEW -->
+        <section id="tab-overview" class="tab-panel is-active" aria-labelledby="page-title">
+          <div id="kpi-grid" class="kpi-grid"></div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Catalog by Category</h2>
+                  <p class="card__sub">SKU distribution across menswear lines</p>
+                </div>
+                <button class="btn btn--ghost btn--sm" type="button" data-goto="categories">Manage</button>
+              </div>
+              <div id="category-chart" class="bar-chart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Merchandising &amp; Storefront Pulse</h2>
+                  <p class="card__sub">Highlights &amp; current browser session activity</p>
+                </div>
+              </div>
+              <div id="pulse-list" class="pulse-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card__header">
+              <div>
+                <h2 class="card__title">Recent Orders</h2>
+                <p class="card__sub">Latest customer orders &amp; fulfillment status</p>
+              </div>
+              <button class="btn btn--ghost btn--sm" type="button" data-goto="orders">View All Orders</button>
+            </div>
+            <div id="overview-orders-table" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: PRODUCTS & INVENTORY -->
+        <section id="tab-products" class="tab-panel" hidden>
+          <div class="card toolbar-card">
+            <div class="toolbar">
+              <div class="toolbar__search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="prod-search" type="search" class="input input--search" placeholder="Search by name, SKU, type, or description...">
+              </div>
+              <div class="toolbar__filters">
+                <select id="prod-filter-category" class="select" aria-label="Filter by category">
+                  <option value="all">All Categories</option>
+                </select>
+                <select id="prod-filter-stock" class="select" aria-label="Filter by stock">
+                  <option value="all">All Stock</option>
+                  <option value="in">In Stock</option>
+                  <option value="out">Out of Stock</option>
+                </select>
+                <select id="prod-filter-flag" class="select" aria-label="Filter by badge">
+                  <option value="all">All Highlights</option>
+                  <option value="new">New Arrivals</option>
+                  <option value="best">Best Sellers</option>
+                </select>
+                <select id="prod-sort" class="select" aria-label="Sort products">
+                  <option value="newest">Sort: Newest First</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                  <option value="bestseller">Best Seller Rank</option>
+                  <option value="name">Name: A–Z</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Bulk Actions Bar -->
+            <div id="bulk-bar" class="bulk-bar" hidden>
+              <span id="bulk-count" class="bulk-bar__count">0 selected</span>
+              <div class="bulk-bar__actions">
+                <button id="bulk-instock-btn" class="btn btn--secondary btn--sm" type="button">Mark In Stock</button>
+                <button id="bulk-outstock-btn" class="btn btn--secondary btn--sm" type="button">Mark Out of Stock</button>
+                <button id="bulk-new-btn" class="btn btn--secondary btn--sm" type="button">Toggle New Arrival</button>
+                <button id="bulk-delete-btn" class="btn btn--danger btn--sm" type="button">Delete Selected</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div id="products-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: CATEGORIES -->
+        <section id="tab-categories" class="tab-panel" hidden>
+          <div class="section-bar">
+            <div>
+              <h2 class="section-bar__title">Storefront Categories</h2>
+              <p class="section-bar__sub">Organize editorial collections displayed on the homepage and catalog filters.</p>
+            </div>
+            <button id="add-category-btn" class="btn btn--primary" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Add Category</span>
+            </button>
+          </div>
+          <div id="categories-grid" class="categories-grid"></div>
+        </section>
+
+        <!-- TAB 4: ORDERS & FULFILLMENT -->
+        <section id="tab-orders" class="tab-panel" hidden>
+          <div class="card toolbar-card">
+            <div class="toolbar">
+              <div class="toolbar__search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="order-search" type="search" class="input input--search" placeholder="Search order ID, customer name, or email...">
+              </div>
+              <div class="toolbar__filters">
+                <select id="order-filter-status" class="select" aria-label="Filter by order status">
+                  <option value="all">All Statuses</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Processing">Processing</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+                <button id="add-order-btn" class="btn btn--primary" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span>Create Order</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div id="orders-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: CUSTOMERS & LEADS -->
+        <section id="tab-customers" class="tab-panel" hidden>
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Newsletter Subscribers</h2>
+                  <p class="card__sub">Captured from storefront newsletter (`rabar_newsletter_v1`)</p>
+                </div>
+                <button id="export-subscribers-btn" class="btn btn--secondary btn--sm" type="button">Export CSV</button>
+              </div>
+              <form id="add-subscriber-form" class="inline-form">
+                <input id="new-subscriber-email" type="email" class="input" placeholder="Add subscriber email..." required>
+                <button type="submit" class="btn btn--primary btn--sm">Add</button>
+              </form>
+              <div id="subscribers-list" class="simple-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Active Browser Session Data</h2>
+                  <p class="card__sub">Live `localStorage` state from the storefront</p>
+                </div>
+              </div>
+              <div id="session-inspector" class="session-inspector"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: SETTINGS & EXPORT -->
+        <section id="tab-settings" class="tab-panel" hidden>
+          <div class="settings-grid">
+            <div class="card">
+              <h2 class="card__title">Publish Changes to GitHub Pages</h2>
+              <p class="card__sub mt-xs">
+                Edits made here are saved immediately to your browser (`localStorage`) and reflected live on the storefront in this browser.
+                To publish catalog changes globally for all visitors on GitHub Pages, download the updated <code>products.js</code> and replace it in your repository.
+              </p>
+              <div class="btn-row mt-md">
+                <button id="settings-download-js" class="btn btn--primary" type="button">Download products.js</button>
+                <button id="settings-copy-js" class="btn btn--secondary" type="button">Copy products.js Code</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card__title">JSON Catalog Backup &amp; Restore</h2>
+              <p class="card__sub mt-xs">Export or import your full products, categories, and orders dataset as JSON.</p>
+              <div class="btn-row mt-md">
+                <button id="export-json-btn" class="btn btn--secondary" type="button">Export Backup (.json)</button>
+                <label class="btn btn--secondary file-label">
+                  <span>Import Backup (.json)</span>
+                  <input id="import-json-input" type="file" accept="application/json" hidden>
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card__title">Console Security (Client-Side PIN)</h2>
+              <p class="card__sub mt-xs">
+                Set an optional local PIN to lock this console screen on this device. Note: Static GitHub Pages sites do not enforce server-side authentication.
+              </p>
+              <form id="pin-settings-form" class="inline-form mt-md">
+                <input id="pin-set-input" type="password" inputmode="numeric" maxlength="12" class="input" placeholder="New PIN (leave blank to disable)">
+                <button type="submit" class="btn btn--primary btn--sm">Save PIN</button>
+              </form>
+              <p id="pin-status-label" class="card__sub mt-xs"></p>
+            </div>
+
+            <div class="card card--danger">
+              <h2 class="card__title">Reset Catalog to Factory Defaults</h2>
+              <p class="card__sub mt-xs">
+                Removes all local product and category overrides (`rabar_admin_products_v1`, `rabar_admin_categories_v1`) and restores the original <code>products.js</code> catalog.
+              </p>
+              <div class="btn-row mt-md">
+                <button id="reset-catalog-btn" class="btn btn--danger" type="button">Reset to Default Catalog</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- SLIDE-OVER DRAWER: ADD / EDIT PRODUCT -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="product-drawer" class="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="product-drawer-title">
+    <div class="drawer__header">
+      <div>
+        <h2 id="product-drawer-title" class="drawer__title">Add Product</h2>
+        <p class="drawer__sub">Configure SKU details, pricing, variants, and merchandising flags</p>
+      </div>
+      <button id="product-drawer-close" class="icon-btn" type="button" aria-label="Close drawer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <form id="product-form" class="drawer__body">
+      <input type="hidden" id="pf-original-id">
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="label" for="pf-id">Product ID (SKU)</label>
+          <input id="pf-id" type="text" class="input" placeholder="rbr-013" required>
+        </div>
+        <div class="form-group">
+          <label class="label" for="pf-price">Price (USD)</label>
+          <input id="pf-price" type="number" min="1" step="1" class="input" placeholder="95" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="label" for="pf-name">Product Name</label>
+        <input id="pf-name" type="text" class="input" placeholder="Architectural Heavyweight Tee" required>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="label" for="pf-category">Category</label>
+          <select id="pf-category" class="select" required></select>
+        </div>
+        <div class="form-group">
+          <label class="label" for="pf-type">Product Type</label>
+          <input id="pf-type" type="text" class="input" placeholder="Crewneck T-Shirt" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="label" for="pf-desc">Description</label>
+        <textarea id="pf-desc" rows="3" class="textarea" placeholder="Editorial product description..." required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="label" for="pf-details">Fabric &amp; Craftsmanship Details (one per line)</label>
+        <textarea id="pf-details" rows="3" class="textarea" placeholder="100% organic long-staple cotton&#10;Structured ribbed neckline"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="label">Images (Primary &amp; Hover Angle)</label>
+        <div class="form-row-2">
+          <input id="pf-img-1" type="text" class="input" placeholder="./assets/products/rbr-001-1.jpg" required>
+          <input id="pf-img-2" type="text" class="input" placeholder="./assets/products/rbr-001-2.jpg">
+        </div>
+        <div class="img-preview-row">
+          <img id="pf-preview-1" src="../assets/products/rbr-001-1.jpg" alt="Primary preview" class="img-preview">
+          <img id="pf-preview-2" src="../assets/products/rbr-001-2.jpg" alt="Hover preview" class="img-preview">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="label">Available Sizes (comma-separated)</label>
+        <input id="pf-sizes" type="text" class="input" placeholder="S, M, L, XL" required>
+      </div>
+
+      <div class="form-group">
+        <div class="label-row">
+          <label class="label">Color Swatches</label>
+          <button id="pf-add-color-btn" type="button" class="btn btn--ghost btn--xs">+ Add Color</button>
+        </div>
+        <div id="pf-colors-list" class="colors-editor"></div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="label" for="pf-stock-status">Stock Status Label</label>
+          <input id="pf-stock-status" type="text" class="input" value="In Stock — Ready to Ship">
+        </div>
+        <div class="form-group">
+          <label class="label" for="pf-rank">Best Seller Rank</label>
+          <input id="pf-rank" type="number" min="1" class="input" value="10">
+        </div>
+      </div>
+
+      <div class="toggles-group">
+        <label class="checkbox-label">
+          <input id="pf-instock" type="checkbox" checked>
+          <span>In Stock</span>
+        </label>
+        <label class="checkbox-label">
+          <input id="pf-new" type="checkbox">
+          <span>New Arrival</span>
+        </label>
+        <label class="checkbox-label">
+          <input id="pf-best" type="checkbox">
+          <span>Best Seller</span>
+        </label>
+      </div>
+
+      <div class="drawer__footer">
+        <button id="pf-cancel-btn" type="button" class="btn btn--secondary">Cancel</button>
+        <button type="submit" class="btn btn--primary">Save Product</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- MODAL: ADD / EDIT CATEGORY -->
+  <div id="category-modal" class="modal" hidden aria-modal="true" role="dialog" aria-labelledby="category-modal-title">
+    <div class="modal__card">
+      <div class="modal__header">
+        <h2 id="category-modal-title" class="modal__title">Add Category</h2>
+        <button id="category-modal-close" class="icon-btn" type="button" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="category-form" class="modal__body">
+        <input type="hidden" id="cf-original-id">
+        <div class="form-group">
+          <label class="label" for="cf-id">Category Slug ID</label>
+          <input id="cf-id" type="text" class="input" placeholder="outerwear" required>
+        </div>
+        <div class="form-group">
+          <label class="label" for="cf-name">Display Name</label>
+          <input id="cf-name" type="text" class="input" placeholder="Outerwear" required>
+        </div>
+        <div class="form-group">
+          <label class="label" for="cf-subtitle">Editorial Subtitle</label>
+          <input id="cf-subtitle" type="text" class="input" placeholder="Structured Coats &amp; Overshirts" required>
+        </div>
+        <div class="form-group">
+          <label class="label" for="cf-image">Image Path</label>
+          <input id="cf-image" type="text" class="input" placeholder="./assets/categories/shirts.jpg" required>
+        </div>
+        <div class="modal__footer">
+          <button id="cf-cancel-btn" type="button" class="btn btn--secondary">Cancel</button>
+          <button type="submit" class="btn btn--primary">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / VIEW ORDER -->
+  <div id="order-modal" class="modal" hidden aria-modal="true" role="dialog" aria-labelledby="order-modal-title">
+    <div class="modal__card">
+      <div class="modal__header">
+        <h2 id="order-modal-title" class="modal__title">Create Order</h2>
+        <button id="order-modal-close" class="icon-btn" type="button" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="order-form" class="modal__body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="label" for="of-customer">Customer Name</label>
+            <input id="of-customer" type="text" class="input" placeholder="Tariq Al-Mansoor" required>
+          </div>
+          <div class="form-group">
+            <label class="label" for="of-email">Customer Email</label>
+            <input id="of-email" type="email" class="input" placeholder="tariq@example.com" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="label" for="of-product">Product</label>
+            <select id="of-product" class="select" required></select>
+          </div>
+          <div class="form-group">
+            <label class="label" for="of-qty">Quantity</label>
+            <input id="of-qty" type="number" min="1" value="1" class="input" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="label" for="of-size">Size</label>
+            <input id="of-size" type="text" class="input" value="M" required>
+          </div>
+          <div class="form-group">
+            <label class="label" for="of-status">Order Status</label>
+            <select id="of-status" class="select">
+              <option value="Pending">Pending</option>
+              <option value="Processing">Processing</option>
+              <option value="Shipped">Shipped</option>
+              <option value="Delivered">Delivered</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button id="of-cancel-btn" type="button" class="btn btn--secondary">Cancel</button>
+          <button type="submit" class="btn btn--primary">Create Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="../products.js"></script>
+  <script src="./admin.js"></script>
+</body>
+</html>

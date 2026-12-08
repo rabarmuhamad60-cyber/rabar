@@ -415,6 +415,16 @@ ul, ol {
 
 @media (max-width: 374px) {
   .header__logo img {
+    height: 15px;
+  }
+
+  .header__actions .icon-btn {
+    width: 28px;
+    height: 32px;
+  }
+
+  .header__actions .icon-btn svg {
+    width: 17px;
     height: 17px;
   }
 }

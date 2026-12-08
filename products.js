@@ -408,4 +408,11 @@
       bestSellerRank: 8
     }
   ];
+
+  try {
+    var adminCats = localStorage.getItem("rabar_admin_categories_v1");
+    var adminProds = localStorage.getItem("rabar_admin_products_v1");
+    if (adminCats) window.RABAR_CATEGORIES = JSON.parse(adminCats);
+    if (adminProds) window.RABAR_PRODUCTS = JSON.parse(adminProds);
+  } catch (e) {}
 })();
