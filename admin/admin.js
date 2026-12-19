@@ -4,6 +4,7 @@
   var KEYS = {
     ADMIN_PRODUCTS: "rabar_admin_products_v1",
     ADMIN_CATEGORIES: "rabar_admin_categories_v1",
+    ADMIN_SITE_CONFIG: "rabar_admin_site_config_v1",
     ADMIN_ORDERS: "rabar_admin_orders_v1",
     ADMIN_PIN: "rabar_admin_pin_v1",
     CART: "rabar_cart_v1",
@@ -66,6 +67,7 @@
   var state = {
     products: [],
     categories: [],
+    siteConfig: {},
     orders: [],
     selectedIds: new Set(),
     activeTab: "overview",
@@ -132,25 +134,46 @@
   function loadInitialData() {
     var baseProducts = Array.isArray(window.RABAR_PRODUCTS) ? window.RABAR_PRODUCTS : [];
     var baseCategories = Array.isArray(window.RABAR_CATEGORIES) ? window.RABAR_CATEGORIES : [];
+    var baseSiteConfig = window.RABAR_SITE_CONFIG && typeof window.RABAR_SITE_CONFIG === "object"
+      ? window.RABAR_SITE_CONFIG
+      : {
+          heroTitle: "RABAR",
+          heroSubtitle: "STYLE. CONFIDENCE. YOU.",
+          heroDesc: "Discover modern essentials designed for everyday confidence.",
+          heroCta: "SHOP NOW",
+          freeShippingThreshold: 150,
+          standardShippingFee: 15,
+          announcement: ""
+        };
 
     var savedProducts = readStorage(KEYS.ADMIN_PRODUCTS, null);
     var savedCategories = readStorage(KEYS.ADMIN_CATEGORIES, null);
+    var savedSiteConfig = readStorage(KEYS.ADMIN_SITE_CONFIG, null);
     var savedOrders = readStorage(KEYS.ADMIN_ORDERS, null);
 
     state.products = Array.isArray(savedProducts) ? savedProducts : JSON.parse(JSON.stringify(baseProducts));
     state.categories = Array.isArray(savedCategories) ? savedCategories : JSON.parse(JSON.stringify(baseCategories));
+    state.siteConfig = Object.assign({}, baseSiteConfig, savedSiteConfig || {});
     state.orders = Array.isArray(savedOrders) ? savedOrders : JSON.parse(JSON.stringify(DEFAULT_ORDERS));
     if (!savedOrders) writeStorage(KEYS.ADMIN_ORDERS, state.orders);
   }
 
-  function saveProducts() {
+  function saveProducts(reason) {
     writeStorage(KEYS.ADMIN_PRODUCTS, state.products);
     updateSyncStatus();
+    maybeAutoPublish(reason || "Update products via RABAR Admin");
   }
 
-  function saveCategories() {
+  function saveCategories(reason) {
     writeStorage(KEYS.ADMIN_CATEGORIES, state.categories);
     updateSyncStatus();
+    maybeAutoPublish(reason || "Update categories via RABAR Admin");
+  }
+
+  function saveSiteConfig(reason) {
+    writeStorage(KEYS.ADMIN_SITE_CONFIG, state.siteConfig);
+    updateSyncStatus();
+    maybeAutoPublish(reason || "Update storefront settings via RABAR Admin");
   }
 
   function saveOrders() {
@@ -158,10 +181,36 @@
   }
 
   function updateSyncStatus() {
-    var hasOverrides = Boolean(localStorage.getItem(KEYS.ADMIN_PRODUCTS) || localStorage.getItem(KEYS.ADMIN_CATEGORIES));
+    var hasOverrides = Boolean(
+      localStorage.getItem(KEYS.ADMIN_PRODUCTS) ||
+      localStorage.getItem(KEYS.ADMIN_CATEGORIES) ||
+      localStorage.getItem(KEYS.ADMIN_SITE_CONFIG)
+    );
+    var ghReady = window.RABAR_GITHUB && window.RABAR_GITHUB.isConfigured();
+    var titleEl = document.getElementById("sync-status-title");
+    var dotEl = document.getElementById("sync-status-dot");
     var el = document.getElementById("sync-status-text");
+    var ghBadge = document.getElementById("gh-badge");
+
+    if (titleEl) {
+      titleEl.textContent = ghReady ? "GitHub Connected" : "Local Sync Active";
+    }
+    if (dotEl) {
+      dotEl.classList.toggle("is-offline", !ghReady);
+    }
     if (el) {
-      el.textContent = hasOverrides ? "Local edits active (export ready)" : "Synced with default products.js";
+      if (ghReady) {
+        var cfg = window.RABAR_GITHUB.getConfig();
+        el.textContent = hasOverrides
+          ? "Unpublished edits (" + cfg.owner + "/" + cfg.repo + ")"
+          : "Synced with " + cfg.owner + "/" + cfg.repo;
+      } else {
+        el.textContent = hasOverrides ? "Local edits active (connect GitHub)" : "Synced with default products.js";
+      }
+    }
+    if (ghBadge) {
+      ghBadge.textContent = ghReady ? "Connected" : "Not Connected";
+      ghBadge.className = "status-pill " + (ghReady ? "status-pill--ok" : "status-pill--muted");
     }
   }
 
@@ -614,21 +663,203 @@
   function generateProductsJsSource() {
     var payload = {
       categories: state.categories,
-      products: state.products
+      products: state.products,
+      siteConfig: state.siteConfig
     };
     return (
       "(function () {\n" +
       '  "use strict";\n\n' +
       "  window.RABAR_CATEGORIES = " + JSON.stringify(payload.categories, null, 2).replace(/\n/g, "\n  ") + ";\n\n" +
       "  window.RABAR_PRODUCTS = " + JSON.stringify(payload.products, null, 2).replace(/\n/g, "\n  ") + ";\n\n" +
+      "  window.RABAR_SITE_CONFIG = " + JSON.stringify(payload.siteConfig, null, 2).replace(/\n/g, "\n  ") + ";\n\n" +
       "  try {\n" +
       '    var adminCats = localStorage.getItem("rabar_admin_categories_v1");\n' +
       '    var adminProds = localStorage.getItem("rabar_admin_products_v1");\n' +
+      '    var adminCfg = localStorage.getItem("rabar_admin_site_config_v1");\n' +
       "    if (adminCats) window.RABAR_CATEGORIES = JSON.parse(adminCats);\n" +
       "    if (adminProds) window.RABAR_PRODUCTS = JSON.parse(adminProds);\n" +
+      "    if (adminCfg) window.RABAR_SITE_CONFIG = Object.assign({}, window.RABAR_SITE_CONFIG, JSON.parse(adminCfg));\n" +
       "  } catch (e) {}\n" +
       "})();\n"
     );
+  }
+
+  /* ========================================================================
+     GitHub Live Sync & Image Upload Helpers
+     ======================================================================== */
+
+  var isPublishing = false;
+
+  async function publishToGitHub(commitMessage) {
+    if (!window.RABAR_GITHUB || !window.RABAR_GITHUB.isConfigured()) {
+      switchTab("settings");
+      showToast("Connect your GitHub Token in Settings first.");
+      return false;
+    }
+    if (isPublishing) return false;
+    isPublishing = true;
+
+    var topBtn = document.getElementById("topbar-publish-gh-btn");
+    var setBtn = document.getElementById("gh-publish-now-btn");
+    if (topBtn) topBtn.disabled = true;
+    if (setBtn) setBtn.disabled = true;
+
+    try {
+      showToast("Publishing catalog to GitHub...");
+      var result = await window.RABAR_GITHUB.commitTextFile(
+        "products.js",
+        generateProductsJsSource(),
+        commitMessage || ("Publish catalog update (" + state.products.length + " products) via RABAR Admin")
+      );
+      localStorage.removeItem(KEYS.ADMIN_PRODUCTS);
+      localStorage.removeItem(KEYS.ADMIN_CATEGORIES);
+      localStorage.removeItem(KEYS.ADMIN_SITE_CONFIG);
+      updateSyncStatus();
+      showToast("Published to GitHub! Live site updates in ~1 min.");
+      if (state.activeTab === "settings") refreshGitHubStatusBox();
+      return Boolean(result);
+    } catch (err) {
+      showToast("GitHub publish failed: " + (err && err.message ? err.message : "Unknown error"));
+      return false;
+    } finally {
+      isPublishing = false;
+      if (topBtn) topBtn.disabled = false;
+      if (setBtn) setBtn.disabled = false;
+    }
+  }
+
+  function maybeAutoPublish(reason) {
+    if (!window.RABAR_GITHUB || !window.RABAR_GITHUB.isConfigured()) return;
+    if (!window.RABAR_GITHUB.getConfig().autoPublish) return;
+    publishToGitHub(reason);
+  }
+
+  async function pullFromGitHub() {
+    if (!window.RABAR_GITHUB) return;
+    try {
+      showToast("Pulling latest products.js from GitHub...");
+      var code = await window.RABAR_GITHUB.fetchLatestProductsJs();
+      var sandboxWin = {};
+      var runner = new Function("window", code + "\nreturn window;");
+      var parsed = runner(sandboxWin);
+
+      if (Array.isArray(parsed.RABAR_PRODUCTS)) state.products = parsed.RABAR_PRODUCTS;
+      if (Array.isArray(parsed.RABAR_CATEGORIES)) state.categories = parsed.RABAR_CATEGORIES;
+      if (parsed.RABAR_SITE_CONFIG && typeof parsed.RABAR_SITE_CONFIG === "object") {
+        state.siteConfig = Object.assign({}, state.siteConfig, parsed.RABAR_SITE_CONFIG);
+      }
+      localStorage.removeItem(KEYS.ADMIN_PRODUCTS);
+      localStorage.removeItem(KEYS.ADMIN_CATEGORIES);
+      localStorage.removeItem(KEYS.ADMIN_SITE_CONFIG);
+      populateSiteConfigForm();
+      renderAll();
+      showToast("Synced latest catalog from GitHub.");
+    } catch (err) {
+      showToast("Pull failed: " + (err && err.message ? err.message : "Unknown error"));
+    }
+  }
+
+  async function refreshGitHubStatusBox() {
+    var box = document.getElementById("gh-connection-status");
+    var badge = document.getElementById("gh-badge");
+    if (!box || !window.RABAR_GITHUB) return;
+
+    if (!window.RABAR_GITHUB.isConfigured()) {
+      box.hidden = true;
+      return;
+    }
+
+    box.hidden = false;
+    box.innerHTML = "<span>Checking GitHub repository &amp; Pages status...</span>";
+
+    try {
+      var info = await window.RABAR_GITHUB.testConnection();
+      var pages = await window.RABAR_GITHUB.getPagesStatus();
+      var commits = await window.RABAR_GITHUB.getRecentCommits(3);
+
+      if (badge) {
+        badge.textContent = info.canPush ? "Connected (Read & Write)" : "Read-Only Token";
+        badge.className = "status-pill " + (info.canPush ? "status-pill--ok" : "status-pill--err");
+      }
+
+      var html =
+        "<div><strong>Repository:</strong> <a href=\"" + escapeHtml(info.htmlUrl) + "\" target=\"_blank\" rel=\"noopener\">" +
+        escapeHtml(info.fullName) + "</a> (branch: <code>" + escapeHtml(window.RABAR_GITHUB.getConfig().branch) + "</code>)</div>" +
+        "<div><strong>Authenticated as:</strong> @" + escapeHtml(info.userLogin) +
+        (info.canPush ? " — Write access verified" : " — <strong>Missing Contents: Write permission!</strong>") + "</div>";
+
+      if (pages && pages.status) {
+        html += "<div><strong>GitHub Pages Build:</strong> " + escapeHtml(pages.status) +
+          (pages.updated_at ? " (" + escapeHtml(new Date(pages.updated_at).toLocaleString()) + ")" : "") + "</div>";
+      }
+      if (Array.isArray(commits) && commits.length) {
+        html += "<div><strong>Latest Commit:</strong> " + escapeHtml(commits[0].commit.message.split("\n")[0]) + "</div>";
+      }
+      box.innerHTML = html;
+    } catch (err) {
+      if (badge) {
+        badge.textContent = "Connection Error";
+        badge.className = "status-pill status-pill--err";
+      }
+      box.innerHTML = "<div><strong>Error:</strong> " + escapeHtml(err && err.message ? err.message : "Could not connect to GitHub") + "</div>";
+    }
+  }
+
+  function populateGitHubForm() {
+    if (!window.RABAR_GITHUB) return;
+    var cfg = window.RABAR_GITHUB.getConfig();
+    var ownerEl = document.getElementById("gh-owner");
+    var repoEl = document.getElementById("gh-repo");
+    var branchEl = document.getElementById("gh-branch");
+    var tokenEl = document.getElementById("gh-token");
+    var autoEl = document.getElementById("gh-auto-publish");
+    if (ownerEl) ownerEl.value = cfg.owner || "";
+    if (repoEl) repoEl.value = cfg.repo || "";
+    if (branchEl) branchEl.value = cfg.branch || "main";
+    if (tokenEl) tokenEl.value = cfg.token || "";
+    if (autoEl) autoEl.checked = Boolean(cfg.autoPublish);
+  }
+
+  function populateSiteConfigForm() {
+    var cfg = state.siteConfig || {};
+    var map = {
+      "sc-hero-title": cfg.heroTitle || "RABAR",
+      "sc-hero-subtitle": cfg.heroSubtitle || "STYLE. CONFIDENCE. YOU.",
+      "sc-hero-desc": cfg.heroDesc || "Discover modern essentials designed for everyday confidence.",
+      "sc-hero-cta": cfg.heroCta || "SHOP NOW",
+      "sc-free-shipping": cfg.freeShippingThreshold != null ? cfg.freeShippingThreshold : 150,
+      "sc-shipping-fee": cfg.standardShippingFee != null ? cfg.standardShippingFee : 15,
+      "sc-announcement": cfg.announcement || ""
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = map[id];
+    });
+  }
+
+  async function handleImageUpload(file, targetPath, targetInputId, previewImgId) {
+    if (!file) return;
+    var inputEl = document.getElementById(targetInputId);
+    var previewEl = previewImgId ? document.getElementById(previewImgId) : null;
+
+    if (previewEl) {
+      previewEl.src = URL.createObjectURL(file);
+    }
+
+    if (!window.RABAR_GITHUB || !window.RABAR_GITHUB.isConfigured()) {
+      if (inputEl) inputEl.value = "./" + targetPath;
+      showToast("Connect GitHub Token in Settings to upload images directly.");
+      return;
+    }
+
+    try {
+      showToast("Uploading " + targetPath + " to GitHub...");
+      await window.RABAR_GITHUB.uploadImageFile(targetPath, file, "Upload " + targetPath + " via RABAR Admin");
+      if (inputEl) inputEl.value = "./" + targetPath;
+      showToast("Uploaded " + targetPath + " to GitHub!");
+    } catch (err) {
+      showToast("Image upload failed: " + (err && err.message ? err.message : "Unknown error"));
+    }
   }
 
   function downloadFile(filename, content, mime) {
@@ -672,6 +903,9 @@
     document.getElementById("topbar-export-js-btn").addEventListener("click", function () {
       downloadFile("products.js", generateProductsJsSource(), "application/javascript");
       showToast("Downloaded updated products.js");
+    });
+    document.getElementById("topbar-publish-gh-btn").addEventListener("click", function () {
+      publishToGitHub();
     });
 
     // Product filters
@@ -1026,6 +1260,82 @@
       showToast("Exported subscribers CSV.");
     });
 
+    // GitHub Sync & Storefront Settings
+    document.getElementById("gh-config-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!window.RABAR_GITHUB) return;
+      window.RABAR_GITHUB.saveConfig({
+        owner: document.getElementById("gh-owner").value.trim(),
+        repo: document.getElementById("gh-repo").value.trim(),
+        branch: document.getElementById("gh-branch").value.trim() || "main",
+        token: document.getElementById("gh-token").value.trim(),
+        autoPublish: document.getElementById("gh-auto-publish").checked
+      });
+      updateSyncStatus();
+      refreshGitHubStatusBox();
+      showToast("GitHub settings saved. Testing connection...");
+    });
+
+    document.getElementById("gh-publish-now-btn").addEventListener("click", function () {
+      publishToGitHub();
+    });
+
+    document.getElementById("gh-pull-btn").addEventListener("click", function () {
+      pullFromGitHub();
+    });
+
+    document.getElementById("gh-disconnect-btn").addEventListener("click", function () {
+      if (!window.RABAR_GITHUB) return;
+      window.RABAR_GITHUB.clearToken();
+      populateGitHubForm();
+      updateSyncStatus();
+      refreshGitHubStatusBox();
+      showToast("GitHub token cleared from this browser.");
+    });
+
+    document.getElementById("site-config-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      state.siteConfig = {
+        heroTitle: document.getElementById("sc-hero-title").value.trim() || "RABAR",
+        heroSubtitle: document.getElementById("sc-hero-subtitle").value.trim() || "STYLE. CONFIDENCE. YOU.",
+        heroDesc: document.getElementById("sc-hero-desc").value.trim() || "",
+        heroCta: document.getElementById("sc-hero-cta").value.trim() || "SHOP NOW",
+        freeShippingThreshold: Number(document.getElementById("sc-free-shipping").value) || 150,
+        standardShippingFee: Number(document.getElementById("sc-shipping-fee").value) || 15,
+        announcement: document.getElementById("sc-announcement").value.trim()
+      };
+      saveSiteConfig("Update storefront content & shipping settings");
+      showToast("Storefront settings saved.");
+    });
+
+    // Direct Image Uploads to GitHub
+    document.getElementById("pf-upload-1").addEventListener("change", function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      var sku = (document.getElementById("pf-id").value.trim() || "rbr-new").replace(/[^a-zA-Z0-9_-]/g, "");
+      var ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      handleImageUpload(file, "assets/products/" + sku + "-1." + ext, "pf-img-1", "pf-preview-1");
+      e.target.value = "";
+    });
+
+    document.getElementById("pf-upload-2").addEventListener("change", function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      var sku = (document.getElementById("pf-id").value.trim() || "rbr-new").replace(/[^a-zA-Z0-9_-]/g, "");
+      var ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      handleImageUpload(file, "assets/products/" + sku + "-2." + ext, "pf-img-2", "pf-preview-2");
+      e.target.value = "";
+    });
+
+    document.getElementById("cf-upload-image").addEventListener("change", function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      var slug = (document.getElementById("cf-id").value.trim() || "category").replace(/[^a-zA-Z0-9_-]/g, "");
+      var ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      handleImageUpload(file, "assets/categories/" + slug + "." + ext, "cf-image", null);
+      e.target.value = "";
+    });
+
     // Settings & Exports
     document.getElementById("settings-download-js").addEventListener("click", function () {
       downloadFile("products.js", generateProductsJsSource(), "application/javascript");
@@ -1075,7 +1385,9 @@
       if (!confirm("Reset all products and categories to factory defaults?")) return;
       localStorage.removeItem(KEYS.ADMIN_PRODUCTS);
       localStorage.removeItem(KEYS.ADMIN_CATEGORIES);
+      localStorage.removeItem(KEYS.ADMIN_SITE_CONFIG);
       loadInitialData();
+      populateSiteConfigForm();
       renderAll();
       showToast("Catalog reset to factory defaults.");
     });
@@ -1120,6 +1432,9 @@
 
   loadInitialData();
   bindEvents();
+  populateGitHubForm();
+  populateSiteConfigForm();
   initPinLock();
   renderAll();
+  refreshGitHubStatusBox();
 })();

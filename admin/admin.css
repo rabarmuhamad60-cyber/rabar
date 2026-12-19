@@ -980,6 +980,42 @@ tr:hover td { background: #FCFCFB; }
   animation: toastIn 0.2s var(--ease);
 }
 
+/* GitHub Sync & Storefront Settings */
+.card--full { grid-column: 1 / -1; }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gh-form { display: flex; flex-direction: column; gap: 14px; }
+
+.gh-status-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gh-status-box a {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-pill--ok { background: #E7F6EC; color: #166534; }
+.status-pill--muted { background: var(--bg-secondary); color: var(--text-secondary); }
+.status-pill--err { background: #FEE2E2; color: #991B1B; }
+
+.sync-card__dot.is-offline { background: #F59E0B; }
+
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1005,6 +1041,6 @@ tr:hover td { background: #FCFCFB; }
 
 @media (max-width: 560px) {
   .kpi-grid { grid-template-columns: 1fr; }
-  .form-row-2 { grid-template-columns: 1fr; }
+  .form-row-2, .form-row-3 { grid-template-columns: 1fr; }
   .topbar__actions .btn span { display: none; }
 }

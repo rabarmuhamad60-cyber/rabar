@@ -83,9 +83,9 @@
 
       <div class="sidebar__footer">
         <div id="sync-status-card" class="sync-card">
-          <div class="sync-card__dot"></div>
+          <div id="sync-status-dot" class="sync-card__dot"></div>
           <div>
-            <div class="sync-card__title">Local Sync Active</div>
+            <div class="sync-card__title" id="sync-status-title">Local Sync Active</div>
             <div class="sync-card__sub" id="sync-status-text">Synced with storefront</div>
           </div>
         </div>
@@ -118,6 +118,10 @@
           <button id="topbar-export-js-btn" class="btn btn--secondary" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>Export products.js</span>
+          </button>
+          <button id="topbar-publish-gh-btn" class="btn btn--secondary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+            <span>Publish to GitHub</span>
           </button>
           <button id="topbar-add-product-btn" class="btn btn--primary" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -294,14 +298,101 @@
         <!-- TAB 6: SETTINGS & EXPORT -->
         <section id="tab-settings" class="tab-panel" hidden>
           <div class="settings-grid">
-            <div class="card">
-              <h2 class="card__title">Publish Changes to GitHub Pages</h2>
+            <div class="card card--full">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">GitHub Live Sync &amp; Auto-Deploy</h2>
+                  <p class="card__sub mt-xs">
+                    Connect your GitHub repository using a Fine-grained Personal Access Token (<code>Contents: Read &amp; Write</code>).
+                    Your token stays strictly in this browser's <code>localStorage</code> and is never committed to the repository.
+                  </p>
+                </div>
+                <span id="gh-badge" class="status-pill status-pill--muted">Not Connected</span>
+              </div>
+              <form id="gh-config-form" class="gh-form">
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="label" for="gh-owner">GitHub Owner / Username</label>
+                    <input id="gh-owner" type="text" class="input" placeholder="rabarmuhamad60-cyber" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="label" for="gh-repo">Repository Name</label>
+                    <input id="gh-repo" type="text" class="input" placeholder="rabar" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="label" for="gh-branch">Branch</label>
+                    <input id="gh-branch" type="text" class="input" placeholder="main" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="label" for="gh-token">GitHub Personal Access Token (PAT)</label>
+                  <input id="gh-token" type="password" class="input" autocomplete="off" placeholder="github_pat_... or ghp_...">
+                </div>
+                <label class="checkbox-label">
+                  <input id="gh-auto-publish" type="checkbox">
+                  <span>Auto-publish <code>products.js</code> to GitHub whenever I save products, categories, or storefront settings</span>
+                </label>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn--primary">Save &amp; Test Connection</button>
+                  <button id="gh-publish-now-btn" type="button" class="btn btn--secondary">Publish to GitHub Now</button>
+                  <button id="gh-pull-btn" type="button" class="btn btn--secondary">Pull Latest from GitHub</button>
+                  <button id="gh-disconnect-btn" type="button" class="btn btn--ghost">Clear Token</button>
+                </div>
+              </form>
+              <div id="gh-connection-status" class="gh-status-box mt-md" hidden></div>
+            </div>
+
+            <div class="card card--full">
+              <h2 class="card__title">Storefront Content &amp; Shipping Settings</h2>
               <p class="card__sub mt-xs">
-                Edits made here are saved immediately to your browser (`localStorage`) and reflected live on the storefront in this browser.
-                To publish catalog changes globally for all visitors on GitHub Pages, download the updated <code>products.js</code> and replace it in your repository.
+                Customize homepage hero copy, announcement banner, and shipping thresholds. Publish to GitHub to update the live storefront for all visitors.
+              </p>
+              <form id="site-config-form" class="gh-form mt-md">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label class="label" for="sc-hero-title">Hero Title</label>
+                    <input id="sc-hero-title" type="text" class="input" placeholder="RABAR" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="label" for="sc-hero-subtitle">Hero Subtitle</label>
+                    <input id="sc-hero-subtitle" type="text" class="input" placeholder="STYLE. CONFIDENCE. YOU." required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="label" for="sc-hero-desc">Hero Description</label>
+                  <input id="sc-hero-desc" type="text" class="input" placeholder="Discover modern essentials designed for everyday confidence." required>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="label" for="sc-hero-cta">Hero Button Label</label>
+                    <input id="sc-hero-cta" type="text" class="input" placeholder="SHOP NOW" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="label" for="sc-free-shipping">Free Shipping Threshold (USD)</label>
+                    <input id="sc-free-shipping" type="number" min="0" step="1" class="input" placeholder="150" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="label" for="sc-shipping-fee">Standard Shipping Fee (USD)</label>
+                    <input id="sc-shipping-fee" type="number" min="0" step="1" class="input" placeholder="15" required>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="label" for="sc-announcement">Top Announcement Bar (leave blank to hide)</label>
+                  <input id="sc-announcement" type="text" class="input" placeholder="e.g. Complimentary Express Shipping on Orders Over $150">
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn--primary">Save Storefront Settings</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <h2 class="card__title">Manual Export (Offline Fallback)</h2>
+              <p class="card__sub mt-xs">
+                Prefer manual uploads? Download the updated <code>products.js</code> and commit it to your repository manually.
               </p>
               <div class="btn-row mt-md">
-                <button id="settings-download-js" class="btn btn--primary" type="button">Download products.js</button>
+                <button id="settings-download-js" class="btn btn--secondary" type="button">Download products.js</button>
                 <button id="settings-copy-js" class="btn btn--secondary" type="button">Copy products.js Code</button>
               </div>
             </div>
@@ -404,6 +495,16 @@
           <input id="pf-img-1" type="text" class="input" placeholder="./assets/products/rbr-001-1.jpg" required>
           <input id="pf-img-2" type="text" class="input" placeholder="./assets/products/rbr-001-2.jpg">
         </div>
+        <div class="form-row-2">
+          <label class="btn btn--secondary btn--xs file-label">
+            <span>Upload Primary Image</span>
+            <input id="pf-upload-1" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </label>
+          <label class="btn btn--secondary btn--xs file-label">
+            <span>Upload Hover Image</span>
+            <input id="pf-upload-2" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </label>
+        </div>
         <div class="img-preview-row">
           <img id="pf-preview-1" src="../assets/products/rbr-001-1.jpg" alt="Primary preview" class="img-preview">
           <img id="pf-preview-2" src="../assets/products/rbr-001-2.jpg" alt="Hover preview" class="img-preview">
@@ -482,6 +583,10 @@
         <div class="form-group">
           <label class="label" for="cf-image">Image Path</label>
           <input id="cf-image" type="text" class="input" placeholder="./assets/categories/shirts.jpg" required>
+          <label class="btn btn--secondary btn--xs file-label mt-xs">
+            <span>Upload Category Image to GitHub</span>
+            <input id="cf-upload-image" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </label>
         </div>
         <div class="modal__footer">
           <button id="cf-cancel-btn" type="button" class="btn btn--secondary">Cancel</button>
@@ -549,6 +654,7 @@
 
   <!-- Scripts -->
   <script src="../products.js"></script>
+  <script src="./github-sync.js"></script>
   <script src="./admin.js"></script>
 </body>
 </html>

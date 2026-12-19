@@ -13,8 +13,9 @@
     NEWSLETTER: 'rabar_newsletter_v1'
   };
 
-  const FREE_SHIPPING_THRESHOLD = 150;
-  const STANDARD_SHIPPING_FEE = 15;
+  const SITE_CONFIG = window.RABAR_SITE_CONFIG || {};
+  const FREE_SHIPPING_THRESHOLD = Number(SITE_CONFIG.freeShippingThreshold) > 0 ? Number(SITE_CONFIG.freeShippingThreshold) : 150;
+  const STANDARD_SHIPPING_FEE = Number(SITE_CONFIG.standardShippingFee) >= 0 ? Number(SITE_CONFIG.standardShippingFee) : 15;
 
   const CATEGORY_NAV_NAMES = new Set([
     'T-Shirts',
@@ -2029,8 +2030,34 @@
   /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
+  function applySiteConfig() {
+    const cfg = window.RABAR_SITE_CONFIG || {};
+    const titleEl = document.querySelector('.hero__title');
+    const subEl = document.querySelector('.hero__subtitle');
+    const descEl = document.querySelector('.hero__desc');
+    const ctaEl = document.getElementById('hero-shop-btn');
+    if (titleEl && cfg.heroTitle) titleEl.textContent = cfg.heroTitle;
+    if (subEl && cfg.heroSubtitle) subEl.textContent = cfg.heroSubtitle;
+    if (descEl && cfg.heroDesc) descEl.textContent = cfg.heroDesc;
+    if (ctaEl && cfg.heroCta) ctaEl.textContent = cfg.heroCta;
+
+    const existingBar = document.getElementById('rabar-announcement-bar');
+    if (cfg.announcement && String(cfg.announcement).trim()) {
+      const bar = existingBar || document.createElement('div');
+      bar.id = 'rabar-announcement-bar';
+      bar.textContent = String(cfg.announcement).trim();
+      bar.style.cssText = 'background:#171717;color:#FFFFFF;text-align:center;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;padding:8px 16px;font-weight:500;';
+      if (!existingBar && document.body) {
+        document.body.insertBefore(bar, document.body.firstChild);
+      }
+    } else if (existingBar) {
+      existingBar.remove();
+    }
+  }
+
   function init() {
     cacheDom();
+    applySiteConfig();
     initLoader();
     loadPersistedState();
     updateHeaderScroll();

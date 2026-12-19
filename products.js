@@ -409,10 +409,22 @@
     }
   ];
 
+  window.RABAR_SITE_CONFIG = {
+    heroTitle: "RABAR",
+    heroSubtitle: "STYLE. CONFIDENCE. YOU.",
+    heroDesc: "Discover modern essentials designed for everyday confidence.",
+    heroCta: "SHOP NOW",
+    freeShippingThreshold: 150,
+    standardShippingFee: 15,
+    announcement: ""
+  };
+
   try {
     var adminCats = localStorage.getItem("rabar_admin_categories_v1");
     var adminProds = localStorage.getItem("rabar_admin_products_v1");
+    var adminCfg = localStorage.getItem("rabar_admin_site_config_v1");
     if (adminCats) window.RABAR_CATEGORIES = JSON.parse(adminCats);
     if (adminProds) window.RABAR_PRODUCTS = JSON.parse(adminProds);
+    if (adminCfg) window.RABAR_SITE_CONFIG = Object.assign({}, window.RABAR_SITE_CONFIG, JSON.parse(adminCfg));
   } catch (e) {}
 })();
